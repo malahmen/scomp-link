@@ -24,3 +24,32 @@ roleRef:
   kind: Role
   name: dozzle-pod-viewer
   apiGroup: rbac.authorization.k8s.io
+---
+# Dozzle's health check (/healthcheck, the probes) lists pods in "default"
+# whatever DOZZLE_NAMESPACE says: Ping() is hard-coded to
+# Pods("default").List(limit 1) - still so in v11.5.0. Without this a
+# namespace-scoped install answers its probes 500 and never goes Ready.
+# list only: no get, watch or pods/log, so it shows Dozzle no logs.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dozzle-ping
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dozzle-ping-binding
+  namespace: default
+subjects:
+  - kind: ServiceAccount
+    name: dozzle
+    namespace: __NAMESPACE__
+roleRef:
+  kind: Role
+  name: dozzle-ping
+  apiGroup: rbac.authorization.k8s.io

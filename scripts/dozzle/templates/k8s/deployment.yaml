@@ -16,6 +16,10 @@ spec:
         app: dozzle
     spec:
       serviceAccountName: dozzle
+      # The Service is called dozzle, so service links would inject
+      # DOZZLE_SERVICE_HOST, DOZZLE_PORT_* ... and Dozzle warns about each as
+      # an unknown setting of its own.
+      enableServiceLinks: false
       containers:
         - name: dozzle
           image: __DOZZLE_IMAGE__:__DOZZLE_VERSION__
