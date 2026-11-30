@@ -861,9 +861,15 @@ cmd_port_forward() {
     # Health-monitor inner loop: kubectl can stay alive while the upstream
     # tunnel is broken (e.g. the container inside the pod restarted — same pod
     # IP, dead TCP connection). Without this, kubectl looks healthy but
-    # localhost:$port times out. So we probe /healthz every 10s, and after 2
-    # consecutive failures we kill kubectl — the outer loop respawns it, which
+    # localhost:$port times out. So we probe /healthcheck every 10s, and after
+    # 2 consecutive failures we kill kubectl — the outer loop respawns it, which
     # re-resolves the Service to the current pod.
+    #
+    # This tests the TUNNEL, not Dozzle: any HTTP answer counts, a 500 too (no
+    # -f). /healthcheck answers 500 when Dozzle cannot reach the Kubernetes
+    # API; respawning kubectl would not fix that, and keeping the tunnel up
+    # lets the UI be opened to see why. The path was /healthz, which Dozzle
+    # has never served - its SPA catch-all answered 200 with index.html.
     (
         set +e
         trap 'kill "${child:-0}" 2>/dev/null; exit 0' TERM INT HUP
@@ -876,8 +882,8 @@ cmd_port_forward() {
             fails=0
             while kill -0 "$child" 2>/dev/null; do
                 sleep 10
-                if curl -sf --max-time 3 \
-                        "http://localhost:${local_port}/healthz" >/dev/null 2>&1; then
+                if curl -s -o /dev/null --max-time 3 \
+                        "http://localhost:${local_port}/healthcheck" 2>/dev/null; then
                     fails=0
                 else
                     fails=$((fails + 1))
