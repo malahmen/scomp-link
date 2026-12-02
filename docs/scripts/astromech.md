@@ -68,9 +68,18 @@ confirmation, and only then the deletion.
   not the local trunk, which can be behind or hold a merge nobody else has.
 - **Deletion is `git branch -d`, never `-D`.** One git considers unmerged is
   reported with the `-D` command to run yourself, not forced.
-- Branches that are the trunk, checked out, or held by another worktree are
-  never listed. Repos mid-rebase, detached, or with no trunk are reported and
-  left alone.
+- Branches that are the trunk, checked out here, or being rebased or bisected
+  in another worktree are never listed. Repos mid-rebase, detached, or with no
+  trunk are reported and left alone.
+- **A merged branch held by a linked worktree goes with it** (astromech #15 on;
+  Kamino 354, 355). Its line ends `+ its worktree <path>`, and that worktree is
+  removed first with `git worktree remove`, never `--force`. Only a clean one is
+  listed - nothing modified or untracked, not locked, no merge or rebase under
+  way; any other is kept, branch and all, and named in a warning. A
+  `+ its worktree record (folder gone: …)` line is a worktree whose folder was
+  deleted by hand: only git's record of it is pruned. The screen explains these
+  lines, and the question says "and the worktrees marked with them", only when
+  the plan holds one.
 
 **Status** lists the same branches under each repo, with a count at the end, so
 you can see what has piled up without being asked to delete anything. It comes

@@ -21,7 +21,11 @@
 #   tidy   deletes local branches the trunk already holds, and asks on
 #          /dev/tty before it does. That is right for cron and wrong inside
 #          gum, so this front-end uses the flags the engine has for exactly
-#          this: --dry-run to get the plan, gum to ask, then --yes.
+#          this: --dry-run to get the plan, gum to ask, then --yes. Since
+#          astromech #15 a merged branch held by a clean linked worktree goes
+#          with that worktree ("+ its worktree" on its plan line; Kamino 355):
+#          the notes below say so only when the plan or the engine shows it,
+#          so an older engine is never described as doing it.
 #   prune  toggles git's global fetch.prune. Its explanation is left to stream
 #          from the engine rather than restated here — one copy, one place to
 #          keep right.
@@ -113,10 +117,16 @@ engine_foreground() {
 # only updated when you say yes to the pull. Offering a menu item for a command
 # it does not have would fail with "unknown command" after the user picked it,
 # so the menu is built from what the engine reports in its own help.
-ENGINE_CMDS=""
+ENGINE_CMDS=""; ENGINE_TIDY_WT=0
 _engine_commands() {
-    ENGINE_CMDS=" $(engine --help 2>&1 | sed -n '/^COMMANDS/,/^FLAGS/p' \
+    local help; help="$(engine --help 2>&1)"
+    ENGINE_CMDS=" $(sed -n '/^COMMANDS/,/^FLAGS/p' <<<"$help" \
         | sed -nE 's/^  ([a-z-]+).*/\1/p' | tr '\n' ' ')"
+    # tidy removes a merged branch's clean linked worktree with it since
+    # astromech #15 (Kamino 354), whose help says so in these words.
+    ENGINE_TIDY_WT=0
+    [[ "$help" == *"held by a linked worktree goes with it"* ]] && ENGINE_TIDY_WT=1
+    return 0
 }
 _engine_has() { [[ "$ENGINE_CMDS" == *" $1 "* ]]; }
 
@@ -285,6 +295,9 @@ action_maintain() {
                 "Maintenance as below, and then — in each repo whose pull succeeded — every" \
                 "local branch the trunk on origin already holds is deleted with git branch -d." \
                 "The pull comes first, so a branch merged since your last fetch counts."
+            (( ENGINE_TIDY_WT )) && gum style --faint \
+                "A clean linked worktree holding such a branch is removed with it (git worktree" \
+                "remove, never --force); a dirty or locked one is kept, branch and all."
             _ask "Maintain ${n} repositories and delete their merged local branches?" \
                 || { info "Cancelled."; return 0; }
             # --yes because gum has already asked: without it the engine would
@@ -306,6 +319,16 @@ action_maintain() {
 # inside gum. So this does what the engine's flags exist for: --dry-run for the
 # plan, gum for the answer, --yes to act. The plan is shown VERBATIM: it is the
 # engine's, and re-rendering it here is how the two drift apart.
+# _tidy_question PLAN — what to ask about this plan: its worktrees named only
+# when it marks some (an older engine never does; Kamino 355).
+_tidy_question() {
+    if [[ "$1" == *"+ its worktree"* ]]; then
+        printf '%s' "Delete the branch(es) listed above, and the worktrees marked with them?"
+    else
+        printf '%s' "Delete the branch(es) listed above?"
+    fi
+}
+
 action_tidy() {
     header "Astromech — Tidy merged branches"
     _engine_state
@@ -342,7 +365,13 @@ action_tidy() {
         "\"Merged\" means contained in the trunk ON ORIGIN, as of the last fetch — not the" \
         "local one, which can be behind or hold a merge nobody else has." \
         "Deletion is git branch -d, never -D: one git calls unmerged is reported, not forced."
-    _ask "Delete the branch(es) listed above?" || { info "Cancelled — nothing deleted."; return 0; }
+    if [[ "$plan" == *"+ its worktree"* ]]; then
+        gum style --faint \
+            "A line ending \"+ its worktree <path>\" goes with that worktree: it is removed first," \
+            "with git worktree remove, never --force - only a clean one is ever listed. A" \
+            "\"worktree record\" is one whose folder is already gone: only git's record is pruned."
+    fi
+    _ask "$(_tidy_question "$plan")" || { info "Cancelled — nothing deleted."; return 0; }
     # The engine deletes what IT plans when it runs, not the list shown here:
     # a branch merged while the question was open would go without having
     # been seen (Kamino item 143). So the list is made again, and if it is
@@ -356,7 +385,7 @@ action_tidy() {
         [[ -n "$plan" ]] || { info "Nothing left to tidy — the list emptied while you were asked."; return 0; }
         warn "The list changed since it was shown:"
         printf '%s\n' "$plan"
-        _ask "Delete the branch(es) listed above?" || { info "Cancelled — nothing deleted."; return 0; }
+        _ask "$(_tidy_question "$plan")" || { info "Cancelled — nothing deleted."; return 0; }
     done
     # The plan was just shown. The engine prints it again on stdout before
     # deleting, so only its log (stderr) is new here — hence the redirect, not
