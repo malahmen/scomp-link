@@ -255,6 +255,35 @@ check "declining then deletes nothing"         bash -c '! grep -q -- "tidy --yes
 check "  the branch nobody was shown survives" git -C "$R/alpha" show-ref --verify -q refs/heads/sneaked
 check "  and so does the one that was shown"   git -C "$R/alpha" show-ref --verify -q refs/heads/held
 
+echo "## 15. tidy: a plan with a worktree says so (Kamino 355)"
+# Section 14's tidies left alpha with no merged branch; give it one held by a
+# clean linked worktree outside the root. Only an engine from astromech #15
+# on plans it - an older one skips it, and the screens must then say nothing
+# about worktrees.
+git -C "$R/alpha" checkout -q -b feat/wt; echo w > "$R/alpha/w"; git -C "$R/alpha" add w
+git -C "$R/alpha" commit -qm wt; git -C "$R/alpha" checkout -q main
+git -C "$R/alpha" merge -q --no-ff -m "merge feat/wt" feat/wt; git -C "$R/alpha" push -q origin main
+git -C "$R/alpha" worktree add -q "$T/wt-alpha" feat/wt
+if bash "$REAL_ENGINE" --help 2>&1 | grep -q "held by a linked worktree goes with it"; then
+    tui "Tidy merged branches" "Every repository" no Quit
+    check "the plan marks the worktree"            has "+ its worktree" "$OUT"
+    check "  the screen explains the mark"         has "goes with that worktree" "$OUT"
+    check "  and the question names worktrees"     has "and the worktrees marked with them?" "$OUT"
+    check "declining keeps the worktree"           test -d "$T/wt-alpha"
+    tui "Tidy merged branches" "Every repository" yes Quit
+    check "yes removes the worktree"               test ! -d "$T/wt-alpha"
+    check "  and its branch"                       bash -c '! git -C "$0" show-ref --verify -q refs/heads/feat/wt' "$R/alpha"
+    tui "Trigger maintenance" "Run maintenance, then tidy merged branches" no Quit
+    check "maintain+tidy mentions worktrees"       has "clean linked worktree holding such a branch" "$OUT"
+else
+    echo "   skip - the engine at ${REAL_ENGINE} is older than astromech #15"
+fi
+# A plan without worktrees: none of the worktree wording (any engine).
+git -C "$R/beta" branch gone/plain origin/main
+tui "Tidy merged branches" "Every repository" no Quit
+check "a plan with no worktree: no worktree note"  bash -c '! grep -q "goes with that worktree" <<<"$0"' "$OUT"
+check "  and the plain question"                   has "<confirm> Delete the branch(es) listed above?" "$OUT"
+
 echo
 if (( FAILS )); then echo "${FAILS} check(s) failed"; exit 1; fi
 echo "all checks passed"
