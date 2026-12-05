@@ -34,13 +34,33 @@ jobs:
       - uses: actions/checkout@v4
         with: { repository: malahmen/navicomputer, path: _engines/navicomputer }
 
+      - name: Tools the runner may lack
+        # GitHub's ubuntu-latest ships shellcheck, jq and python3; the Gitea
+        # act_runner image does not have shellcheck, and the first run there
+        # died with "shellcheck: command not found" (exit 127). Install only
+        # what is missing, so GitHub's runner is left as it was. jq and python3
+        # because a test that cannot run exits 77 and --strict fails on that.
+        run: |
+          missing=()
+          for t in shellcheck jq python3; do command -v "$t" >/dev/null || missing+=("$t"); done
+          if (( ${#missing[@]} )); then
+            echo "installing: ${missing[*]}"
+            sudo_cmd=""; [ "$(id -u)" -ne 0 ] && sudo_cmd=sudo
+            $sudo_cmd apt-get update -qq
+            $sudo_cmd apt-get install -y -qq --no-install-recommends "${missing[@]}"
+          fi
+
       - name: Versions
         # Printed because a suite that behaves differently on the runner than
         # on a workstation is the thing hardest to debug from a log alone.
+        # pipefail: a missing tool fails here, not three steps later.
         run: |
+          set -o pipefail
           bash --version | head -1
           git --version
           shellcheck --version | sed -n 2p
+          jq --version
+          python3 --version
 
       - name: shellcheck
         # Found, not globbed. `scripts/*/*.sh` misses the four scripts at the
