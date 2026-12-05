@@ -92,4 +92,15 @@ jobs:
           CARBONITE: ${{ github.workspace }}/_engines/carbonite
           TEP: ${{ github.workspace }}/_engines/thermal-exhaust-port/thermal-exhaust-port.sh
           NAVICOMPUTER: ${{ github.workspace }}/_engines/navicomputer/navicomputer.sh
-        run: tests/run-all.sh --strict
+        # Never as root: root ignores file permissions, so a case that needs a
+        # folder it cannot delete (test-service-paths.sh's lgtm purge) cannot
+        # run, and fails on purpose rather than pass untested. GitHub's runner
+        # is a normal user; the Gitea act_runner job is root, so there the
+        # suite runs as a throwaway user that owns the checkout.
+        run: |
+          if [ "$(id -u)" -ne 0 ]; then exec tests/run-all.sh --strict; fi
+          id ci >/dev/null 2>&1 || useradd --create-home --shell /bin/bash ci
+          chown -R ci: "$GITHUB_WORKSPACE"
+          exec runuser -u ci -- env HOME=/home/ci \
+            ASTROMECH="$ASTROMECH" CARBONITE="$CARBONITE" TEP="$TEP" NAVICOMPUTER="$NAVICOMPUTER" \
+            PATH="$PATH" tests/run-all.sh --strict
