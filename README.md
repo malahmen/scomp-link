@@ -110,6 +110,12 @@ Credentials are asked for (or generated, if left empty) only for **new** data. R
 | [`carbonite/carbonite.sh`](docs/scripts/carbonite.md) | Fan curve for desktop boards whose headers *are* hwmon PWM (an MSI board's NCT6687) but sit on a BIOS curve — writes a temperature → duty curve into CoolerControl over its API (Graph profile per sensor, Mix of the hottest, one-sided hysteresis) and reads it back, the AIO pump pinned at 100% by name (header labels lie), and per-fan floors for fans that stall; front-end for the standalone [carbonite](https://github.com/malahmen/carbonite) engine |
 | [`kessel-run/kessel-run.sh`](docs/scripts/kessel-run.md) | Connection speed test - internet latency, jitter, download and upload against Cloudflare's speed endpoints (curl, nothing to install), LAN throughput both ways with iperf3 to another machine, started there over ssh as a one-shot server, and the path - every hop's loss and latency plus how fast each of your routers sets up new connections, with a verdict naming the slow hop - to tell a slow line from a slow home network, and which router |
 
+### Security
+
+| Script                                        | Description                                                                 |
+| --------------------------------------------- | --------------------------------------------------------------------------- |
+| [`zero-breach/zero-breach.sh`](docs/scripts/zero-breach.md) | Check this computer, chosen files or a phone backup for published traces of mercenary spyware (Pegasus, Predator, Graphite, Candiru…) — read-only, offline scans, a verdict and summary from the JSON report, saved scans and indicator updates, plus the toolkit window's other checks (suspicious files, links, messages, emails and QR codes, fingerprint look-ups, home network, hidden Wi-Fi, Bluetooth trackers, network recordings, router/Pi-hole DNS logs, forensic-extraction signs, online accounts, startup items, Windows .evtx logs, a household report and live connections); front-end for the third-party [Zero Breach Toolkit](https://github.com/interplains/Zero-Breach-Toolkit), pinned to a release tag and run so a symlinked `/home` (Fedora Atomic) does not hide your browsers from it |
+
 ---
 
 ## Quick Start
@@ -179,6 +185,7 @@ The setup script will:
 | flatpak, Xvfb, systemd      | lmstudio (Linux only)                                 |
 | podman (>= 4.4), systemd    | speaches Podman target (Linux only; podman installed via dnf/apt/rpm-ostree if missing) |
 | podman (>= 4.5), systemd, git | protocol (Linux only; builds its images from source) |
+| python3 (>= 3.8), git       | zero-breach (git only for the first download of the toolkit) |
 
 > **Helm** is checked at runtime and can be auto-installed via `mise` if missing. **kubectl** is checked but not installed by the shared helpers; only `kind.sh` and `karpenter.sh` install it themselves via `mise`.
 
@@ -379,7 +386,8 @@ scomp-link/
 │   ├── test-termux.sh                # Termux: setup.sh's detection, pkg in deps.sh, the launcher's '# termux:' filter
 │   ├── test-thermal-exhaust-port.sh  # the thermal-exhaust-port front-end
 │   ├── test-wow-cmangos-teldrassil.sh # the teldrassil front-end (fake engine)
-│   └── test-wow-vmangos-nordrassil.sh # the nordrassil front-end's restore (fake engine)
+│   ├── test-wow-vmangos-nordrassil.sh # the nordrassil front-end's restore (fake engine)
+│   └── test-zero-breach.sh           # the zero-breach front-end (fake toolkit, symlinked home, offline pinned clone)
 │
 └── scripts/                          # All runnable scripts live here
     │
@@ -500,6 +508,10 @@ scomp-link/
     │   └── carbonite.sh              # front-end for the carbonite CoolerControl fan-curve engine (its own repo)
     ├── edcmea/
     │   └── edcmea.sh                 # front-end for the EDCMEA market-alert engine (its own repo, made for cron)
+    │
+    ├── # Security
+    ├── zero-breach/
+    │   └── zero-breach.sh            # front-end for Zero Breach Toolkit (third-party, pinned release tag)
     │
     └── your-script/
         └── your-script.sh            # Add your own scripts here
