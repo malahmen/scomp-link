@@ -27,7 +27,12 @@ REAL_ENGINE="$(cd "$(dirname "$REAL_ENGINE")" && pwd)/$(basename "$REAL_ENGINE")
 
 T="$(mktemp -d)"
 SPIN=""
-trap '[[ -n "$SPIN" ]] && kill "$SPIN" 2>/dev/null; rm -rf "$T"' EXIT
+# Every spinner this run starts carries this name, and the exit trap kills
+# them all: tracking only the last one leaked a spinner whenever a check
+# failed before it was killed - one burned a core on corelia for an hour
+# (74 °C), and restraining-bolt flagged it.
+SPIN_NAME="rb-spinner-$$"
+trap 'pkill -f "^${SPIN_NAME} " 2>/dev/null; rm -rf "$T"' EXIT
 T="$(cd "$T" && pwd)"
 FAILS=0
 check() { local d="$1"; shift; if "$@"; then echo "   ok   - $d"; else echo "   FAIL - $d"; FAILS=$((FAILS + 1)); fi; }
@@ -75,7 +80,7 @@ eng() { bash "$REAL_ENGINE" "$@" 2>/dev/null; }
 start_of() { local s; read -r s < "/proc/$1/stat"; s="${s##*) }"; local -a f; read -ra f <<< "$s"; echo "${f[19]}"; }
 # A process that burns a core until killed; a subshell parent that exits at
 # once, so init reaps it (a zombie child would still answer kill -0).
-spinner() { bash -c 'exec -a rb-spinner bash -c "while :; do :; done"' >/dev/null 2>&1 & echo $!; }
+spinner() { bash -c 'exec -a "$0" bash -c "while :; do :; done"' "$SPIN_NAME" >/dev/null 2>&1 & echo $!; }
 running() { kill -0 "$1" 2>/dev/null && ! grep -q '^[0-9]* (.*) Z' "/proc/$1/stat" 2>/dev/null; }
 
 echo "## 1. scan now lists a busy process; the kill names it, defaults to No"
