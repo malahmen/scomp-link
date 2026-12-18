@@ -108,6 +108,7 @@ Credentials are asked for (or generated, if left empty) only for **new** data. R
 | [`thermal-exhaust-port/thermal-exhaust-port.sh`](docs/scripts/thermal-exhaust-port.md) | Stepped fan curve for machines whose fans the embedded controller owns rather than hwmon PWM (a Framework Desktop exposes no `pwm*` nodes at all, so fan-control and `fancontrol` have nothing to drive) — temperature → duty steps with one-sided hysteresis, driving the EC through `ectool`; front-end for the standalone [thermal-exhaust-port](https://github.com/malahmen/thermal-exhaust-port) engine, which runs as a systemd service |
 | [`edcmea/edcmea.sh`](docs/scripts/edcmea.md) | Elite Dangerous commodity market alerts - watch rules (commodity, price, pad, distance, data age; fleet carriers left out) over Ardent Insight's market data, emailed through Charm's pop when a station pays enough, and the schedule (systemd user timer or crontab); front-end for the standalone [EDCMEA](https://github.com/malahmen/EDCMEA) engine, made for cron |
 | [`carbonite/carbonite.sh`](docs/scripts/carbonite.md) | Fan curve for desktop boards whose headers *are* hwmon PWM (an MSI board's NCT6687) but sit on a BIOS curve — writes a temperature → duty curve into CoolerControl over its API (Graph profile per sensor, Mix of the hottest, one-sided hysteresis) and reads it back, the AIO pump pinned at 100% by name (header labels lie), and per-fan floors for fans that stall; front-end for the standalone [carbonite](https://github.com/malahmen/carbonite) engine |
+| [`restraining-bolt/restraining-bolt.sh`](docs/scripts/restraining-bolt.md) | Find processes that keep a CPU busy for no reason - a helper spinning on a dead connection, anything busy while you are away or for hours - and decide: kill it (the question names it, Enter is No, a recycled pid is refused), allow it, or add an autokill rule; plus the timer that scans every few minutes and notifies with Kill / Ignore buttons. Linux; front-end for the standalone [restraining-bolt](https://github.com/malahmen/restraining-bolt) engine, made for a systemd timer or cron |
 | [`kessel-run/kessel-run.sh`](docs/scripts/kessel-run.md) | Connection speed test - internet latency, jitter, download and upload against Cloudflare's speed endpoints (curl, nothing to install), LAN throughput both ways with iperf3 to another machine, started there over ssh as a one-shot server, and the path - every hop's loss and latency plus how fast each of your routers sets up new connections, with a verdict naming the slow hop - to tell a slow line from a slow home network, and which router |
 
 ### Security
@@ -376,6 +377,7 @@ scomp-link/
 │   ├── test-mind-trick.sh            # the mind-trick front-end (fake engine)
 │   ├── test-navicomputer.sh          # the navicomputer front-end (real engine, temp ~/.ssh): key deletion
 │   ├── test-protocol.sh              # the protocol front-end
+│   ├── test-restraining-bolt.sh      # the restraining-bolt front-end (real engine, real throwaway processes)
 │   ├── test-service-credentials.sh   # the service scripts keep a kept volume's / release's credentials
 │   ├── test-service-dozzle.sh        # dozzle: auth only with v11+ (password on stdin); port-forward failure stays in the TUI
 │   ├── test-service-kube-context.sh  # the service scripts act only on the chosen kube-context
@@ -508,6 +510,8 @@ scomp-link/
     │   └── carbonite.sh              # front-end for the carbonite CoolerControl fan-curve engine (its own repo)
     ├── edcmea/
     │   └── edcmea.sh                 # front-end for the EDCMEA market-alert engine (its own repo, made for cron)
+    ├── restraining-bolt/
+    │   └── restraining-bolt.sh       # front-end for the restraining-bolt rogue-process engine (its own repo, made for a timer)
     │
     ├── # Security
     ├── zero-breach/
@@ -724,9 +728,10 @@ recording stubs of `docker`, `docker-compose`, `podman`, `kubectl`, `helm` and
 `kind` (`tests/lib/service-stubs.sh`) on a `PATH` without `/usr/local/bin` or
 `/opt/homebrew/bin`, so no container runtime or cluster is ever reached.
 
-The astromech, carbonite, thermal-exhaust-port and navicomputer tests drive
-the real engine, found beside this repository (`../astromech`, …) or through
-`$ASTROMECH`, `$CARBONITE`, `$TEP` and `$NAVICOMPUTER`. Without one the file exits 77 and is reported
+The astromech, carbonite, thermal-exhaust-port, navicomputer and
+restraining-bolt tests drive the real engine, found beside this repository
+(`../astromech`, …) or through `$ASTROMECH`, `$CARBONITE`, `$TEP`,
+`$NAVICOMPUTER` and `$RESTRAINING_BOLT`. Without one the file exits 77 and is reported
 **SKIP** - it used to exit 0 and be reported PASS, which is how those three
 had never run in CI.
 
