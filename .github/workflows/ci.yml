@@ -33,6 +33,8 @@ jobs:
         with: { repository: malahmen/thermal-exhaust-port, path: _engines/thermal-exhaust-port }
       - uses: actions/checkout@v4
         with: { repository: malahmen/navicomputer, path: _engines/navicomputer }
+      - uses: actions/checkout@v4
+        with: { repository: malahmen/restraining-bolt, path: _engines/restraining-bolt }
 
       - name: Tools the runner may lack
         # GitHub's ubuntu-latest ships shellcheck, jq and python3; the Gitea
@@ -92,6 +94,7 @@ jobs:
           CARBONITE: ${{ github.workspace }}/_engines/carbonite
           TEP: ${{ github.workspace }}/_engines/thermal-exhaust-port/thermal-exhaust-port.sh
           NAVICOMPUTER: ${{ github.workspace }}/_engines/navicomputer/navicomputer.sh
+          RESTRAINING_BOLT: ${{ github.workspace }}/_engines/restraining-bolt/restraining-bolt.sh
         # Never as root: root ignores file permissions, so a case that needs a
         # folder it cannot delete (test-service-paths.sh's lgtm purge) cannot
         # run, and fails on purpose rather than pass untested. GitHub's runner
@@ -103,4 +106,5 @@ jobs:
           chown -R ci: "$GITHUB_WORKSPACE"
           exec runuser -u ci -- env HOME=/home/ci \
             ASTROMECH="$ASTROMECH" CARBONITE="$CARBONITE" TEP="$TEP" NAVICOMPUTER="$NAVICOMPUTER" \
+            RESTRAINING_BOLT="$RESTRAINING_BOLT" \
             PATH="$PATH" tests/run-all.sh --strict
