@@ -48,8 +48,12 @@ export PATH="${TEST_DIR}/stubs:$T/bin:$PATH"
 
 CONF="$HOME/.config/restraining-bolt"; STATE="$HOME/.local/state/restraining-bolt"
 mkdir -p "$CONF"
-# A one-second measurement keeps "Scan now" short.
-printf 'SAMPLE_SECONDS=1\nKILL_GRACE=2\n' > "$CONF/restraining-bolt.conf"
+# A one-second measurement keeps "Scan now" short. AWAY_CMD=false: never
+# away, whatever the machine's logind says - a CI runner's session can read as
+# idle, and an instant scan then reports "away" where these checks expect
+# "busy" (GitHub's runner failed this file while Gitea's, with no logind,
+# passed).
+printf 'SAMPLE_SECONDS=1\nKILL_GRACE=2\nAWAY_CMD=false\n' > "$CONF/restraining-bolt.conf"
 
 # The engine the front-end resolves records its argv and runs the real one.
 mkdir -p "$T/engine"
